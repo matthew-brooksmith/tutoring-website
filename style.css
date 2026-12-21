@@ -853,9 +853,3 @@ footer small {
     transform: none;
   }
 }
-
-/* hCaptcha widget (kit/hcaptcha.js): keep its space so the button doesn't jump */
-.captcha {
-  min-height: 78px;
-  margin: 0.5rem 0 1rem;
-}

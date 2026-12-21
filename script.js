@@ -140,16 +140,6 @@ form.addEventListener("submit", async (e) => {
     return show("err", "Please pick a date between tomorrow and three months from now.");
   }
 
-  const captchaToken = captcha ? captcha.token() : "";
-  if (!captchaToken) {
-    return show(
-      "err",
-      captcha && captcha.unavailable()
-        ? "The spam check couldn't load — please turn off any blocker for this page, or try again later."
-        : "Please tick the box to show you're not a robot.",
-    );
-  }
-
   if (!keyIsSet) {
     return show(
       "info",
@@ -169,7 +159,6 @@ form.addEventListener("submit", async (e) => {
     Message: message,
     "Sent at": new Date().toLocaleString("en-GB"),
     botcheck: fd.get("botcheck") || "",
-    "h-captcha-response": captchaToken,
   };
 
   lastSubmitAt = Date.now();
@@ -179,6 +168,24 @@ form.addEventListener("submit", async (e) => {
   btn.textContent = "Sending…";
 
   try {
+    // Invisible spam check: only a visitor hCaptcha finds suspicious sees a puzzle.
+    let captchaToken;
+    try {
+      if (!captcha) throw Object.assign(new Error(), { code: "unavailable" });
+      captchaToken = await captcha.execute();
+    } catch (err) {
+      // Not sent, so don't count it against the cooldown or the session cap.
+      lastSubmitAt = 0;
+      submitCount--;
+      show(
+        err.code === "cancelled" ? "info" : "err",
+        err.code === "cancelled"
+          ? "Not sent — press the button again when you're ready."
+          : "The spam check couldn't load — please turn off any blocker for this page, or try again later.",
+      );
+      return;
+    }
+    payload["h-captcha-response"] = captchaToken;
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
