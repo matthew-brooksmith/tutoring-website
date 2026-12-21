@@ -14,15 +14,15 @@
       http-equiv="Content-Security-Policy"
       content="
   default-src 'none';
-  script-src 'self';
-  style-src 'self' https://fonts.googleapis.com;
+  script-src 'self' https://hcaptcha.com https://*.hcaptcha.com;
+  style-src 'self' https://fonts.googleapis.com https://hcaptcha.com https://*.hcaptcha.com;
   font-src https://fonts.gstatic.com;
   img-src 'self' data:;
-  connect-src https://api.web3forms.com;
+  connect-src https://api.web3forms.com https://hcaptcha.com https://*.hcaptcha.com;
   form-action 'none';
   base-uri 'none';
   object-src 'none';
-  frame-src 'none';
+  frame-src https://hcaptcha.com https://*.hcaptcha.com;
   manifest-src 'none';
   upgrade-insecure-requests;"
     />
@@ -378,6 +378,8 @@
               /></label>
             </div>
 
+            <div class="captcha" id="captcha"></div>
+
             <button class="btn crimson" type="submit" id="submit-btn">Send my request</button>
 
             <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -402,6 +404,7 @@
       </small>
     </footer>
 
+    <script src="kit/hcaptcha.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

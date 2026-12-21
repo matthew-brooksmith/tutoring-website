@@ -61,8 +61,13 @@ if (!keyIsSet) {
 // security controls on their own (a determined bot can bypass all
 // of them) — they exist to cut down casual/automated spam before
 // it reaches the Web3Forms free-tier submission quota. The form's
-// own honeypot field ("botcheck") and Web3Forms' own spam filtering
-// are the other two layers.
+// own honeypot field ("botcheck"), the hCaptcha check below and
+// Web3Forms' own spam filtering are the other layers.
+//
+// hCaptcha comes from site-kit (kit/hcaptcha.js). Web3Forms verifies it for
+// free once hCaptcha is chosen as the form's spam protection in the
+// Web3Forms dashboard.
+const captcha = window.SiteKitCaptcha ? window.SiteKitCaptcha.mount(document.getElementById("captcha")) : null;
 const PAGE_LOADED_AT = Date.now(); // used with MIN_FILL_SECONDS below
 const MIN_FILL_SECONDS = 4; // reject submits faster than a human could type
 const COOLDOWN_SECONDS = 30; // minimum gap between submits
@@ -135,6 +140,16 @@ form.addEventListener("submit", async (e) => {
     return show("err", "Please pick a date between tomorrow and three months from now.");
   }
 
+  const captchaToken = captcha ? captcha.token() : "";
+  if (!captchaToken) {
+    return show(
+      "err",
+      captcha && captcha.unavailable()
+        ? "The spam check couldn't load — please turn off any blocker for this page, or try again later."
+        : "Please tick the box to show you're not a robot.",
+    );
+  }
+
   if (!keyIsSet) {
     return show(
       "info",
@@ -154,6 +169,7 @@ form.addEventListener("submit", async (e) => {
     Message: message,
     "Sent at": new Date().toLocaleString("en-GB"),
     botcheck: fd.get("botcheck") || "",
+    "h-captcha-response": captchaToken,
   };
 
   lastSubmitAt = Date.now();
@@ -186,6 +202,7 @@ form.addEventListener("submit", async (e) => {
       "Something went wrong sending that — sorry. Please try again in a few minutes.",
     );
   } finally {
+    if (captcha) captcha.reset();
     btn.disabled = false;
     btn.textContent = "Send my request";
   }
