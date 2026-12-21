@@ -61,8 +61,13 @@ if (!keyIsSet) {
 // security controls on their own (a determined bot can bypass all
 // of them) — they exist to cut down casual/automated spam before
 // it reaches the Web3Forms free-tier submission quota. The form's
-// own honeypot field ("botcheck") and Web3Forms' own spam filtering
-// are the other two layers.
+// own honeypot field ("botcheck"), the hCaptcha check below and
+// Web3Forms' own spam filtering are the other layers.
+//
+// hCaptcha comes from site-kit (kit/hcaptcha.js). Web3Forms verifies it for
+// free once hCaptcha is chosen as the form's spam protection in the
+// Web3Forms dashboard.
+const captcha = window.SiteKitCaptcha ? window.SiteKitCaptcha.mount(document.getElementById("captcha")) : null;
 const PAGE_LOADED_AT = Date.now(); // used with MIN_FILL_SECONDS below
 const MIN_FILL_SECONDS = 4; // reject submits faster than a human could type
 const COOLDOWN_SECONDS = 30; // minimum gap between submits
@@ -163,6 +168,24 @@ form.addEventListener("submit", async (e) => {
   btn.textContent = "Sending…";
 
   try {
+    // Invisible spam check: only a visitor hCaptcha finds suspicious sees a puzzle.
+    let captchaToken;
+    try {
+      if (!captcha) throw Object.assign(new Error(), { code: "unavailable" });
+      captchaToken = await captcha.execute();
+    } catch (err) {
+      // Not sent, so don't count it against the cooldown or the session cap.
+      lastSubmitAt = 0;
+      submitCount--;
+      show(
+        err.code === "cancelled" ? "info" : "err",
+        err.code === "cancelled"
+          ? "Not sent — press the button again when you're ready."
+          : "The spam check couldn't load — please turn off any blocker for this page, or try again later.",
+      );
+      return;
+    }
+    payload["h-captcha-response"] = captchaToken;
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -186,6 +209,7 @@ form.addEventListener("submit", async (e) => {
       "Something went wrong sending that — sorry. Please try again in a few minutes.",
     );
   } finally {
+    if (captcha) captcha.reset();
     btn.disabled = false;
     btn.textContent = "Send my request";
   }
